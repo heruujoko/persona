@@ -139,9 +139,11 @@ func PromptOverwrite(dirType string) bool {
 	return input == "Y" || input == "y"
 }
 
-// SyncWithPrompt syncs source to destination with configuration respect.
+// SyncWithPrompt syncs source to destination with merge behavior.
+// Source files overwrite destination files (source wins on conflict).
+// Files only in destination are preserved (not deleted).
 // If destination has non-empty subdirectories and force is false, prompts user.
-// User entering Y/y overwrites; any other input creates a backup first.
+// User entering Y/y proceeds with merge; any other input creates a backup first, then merges.
 func SyncWithPrompt(src, dest, dirType string, force bool) error {
 	// Check if destination has non-empty subdirectories
 	hasContent, _, err := HasNonEmptySubdirectories(dest, 1)
@@ -149,14 +151,8 @@ func SyncWithPrompt(src, dest, dirType string, force bool) error {
 		return fmt.Errorf("failed to check destination: %w", err)
 	}
 
-	// If no content or force flag, proceed with sync
+	// If no content or force flag, proceed with sync (merge behavior)
 	if !hasContent || force {
-		// Clear destination before sync (for complete overwrite behavior)
-		if hasContent {
-			if err := clearDir(dest); err != nil {
-				return fmt.Errorf("failed to clear destination: %w", err)
-			}
-		}
 		return copyDir(src, dest)
 	}
 
@@ -164,10 +160,7 @@ func SyncWithPrompt(src, dest, dirType string, force bool) error {
 	overwrite := PromptOverwrite(dirType)
 
 	if overwrite {
-		// Clear destination and sync
-		if err := clearDir(dest); err != nil {
-			return fmt.Errorf("failed to clear destination: %w", err)
-		}
+		// Merge: source files overwrite destination files
 		return copyDir(src, dest)
 	}
 
@@ -181,11 +174,7 @@ func SyncWithPrompt(src, dest, dirType string, force bool) error {
 		return fmt.Errorf("failed to backup: %w", err)
 	}
 
-	// Clear destination after backup, then sync
-	if err := clearDir(dest); err != nil {
-		return fmt.Errorf("failed to clear destination after backup: %w", err)
-	}
-
+	// Merge: source files overwrite destination files
 	return copyDir(src, dest)
 }
 

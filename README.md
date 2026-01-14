@@ -4,10 +4,13 @@ A powerful CLI tool designed to synchronize **Agents** and **Skills** presets fo
 
 ## Features
 
-- **Smart Syncing**: Synchronizes `agents/` and `skills/` directories to their respective target locations.
+- **Smart Merging**: Merges `agents/` and `skills/` directories to their respective target locations.
+  - **Source wins**: Files in source overwrite files in destination (on conflict)
+  - **Destination preserved**: Files only in destination are kept (not deleted)
+  - **Recursive**: All nested subdirectories are merged
 - **Safety First**: Detects existing configurations (1-level deep) and prompts for action:
-  - **Overwrite**: Replaces existing content (requires explicit 'Y').
-  - **Backup**: Automatically creates timestamped backups (e.g., `persona-backup-20260114-223312/`) before syncing.
+  - **Proceed**: Merge with source (requires explicit 'Y').
+  - **Backup**: Automatically creates timestamped backups (e.g., `persona-backup-20260114-223312/`) before merging.
 - **Atomic Configuration**: Managed via a simple `config.json`.
 - **Versioning**: Integrated version reporting via CLI.
 - **CI/CD Ready**: Automated testing and multi-platform releases (Linux, Windows, macOS) via GoReleaser and GitHub Actions.
@@ -45,7 +48,7 @@ You can then run `./persona` from the root directory.
 | Flag | Description |
 | :--- | :--- |
 | `-c <path>` | Path to config file (default: `./config.json`) |
-| `-force` | Skip all prompts and overwrite existing configurations automatically. |
+| `-force` | Skip all prompts and merge automatically. |
 | `-version` | Display version information. |
 | `-help` | Display usage information and examples. |
 
@@ -58,7 +61,7 @@ You can then run `./persona` from the root directory.
 # Use a custom configuration file
 ./persona -c ~/my-config.json
 
-# Force overwrite (headless/CI mode)
+# Force merge (headless/CI mode)
 ./persona -force
 
 # Check version

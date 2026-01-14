@@ -504,13 +504,107 @@ func TestSyncWithPrompt_UserChoosesOverwrite(t *testing.T) {
 		t.Errorf("backup directory created when overwrite was chosen")
 	}
 
-	// Verify old file is gone (complete overwrite, not merge)
-	if _, err := os.Stat(existingFile); !os.IsNotExist(err) {
-		t.Errorf("old file still exists after overwrite, should be removed")
+	// Verify old file is preserved (merge behavior)
+	if _, err := os.Stat(existingFile); os.IsNotExist(err) {
+		t.Errorf("old file was deleted, should be preserved (merge behavior)")
 	}
 
 	// Verify new content synced
 	if _, err := os.Stat(filepath.Join(destDir, "new.txt")); os.IsNotExist(err) {
 		t.Errorf("new file not synced")
+	}
+}
+
+// ============================================================================
+// RED PHASE: Tests for MERGE behavior (will fail until clearDir() is removed)
+// ============================================================================
+
+// Test 13: Merge behavior - preserves destination-only files
+func TestMerge_PreservesDestinationOnlyFiles(t *testing.T) {
+	srcDir := t.TempDir()
+	destDir := t.TempDir()
+
+	// Create source file
+	os.WriteFile(filepath.Join(srcDir, "source.txt"), []byte("source"), 0644)
+
+	// Create destination-only file in a subdirectory (to trigger hasContent check)
+	destSub := filepath.Join(destDir, "existing")
+	os.MkdirAll(destSub, 0755)
+	destOnlyFile := filepath.Join(destSub, "dest-only.txt")
+	os.WriteFile(destOnlyFile, []byte("dest only"), 0644)
+
+	// Sync with force to skip prompt
+	err := SyncWithPrompt(srcDir, destDir, "test", true)
+	if err != nil {
+		t.Fatalf("SyncWithPrompt failed: %v", err)
+	}
+
+	// Verify source file was synced
+	if _, err := os.Stat(filepath.Join(destDir, "source.txt")); os.IsNotExist(err) {
+		t.Errorf("source file not synced")
+	}
+
+	// Verify destination-only file is preserved (THIS WILL FAIL with current override behavior)
+	if _, err := os.Stat(destOnlyFile); os.IsNotExist(err) {
+		t.Errorf("destination-only file was deleted, should be preserved (merge behavior expected)")
+	}
+}
+
+// Test 14: Merge behavior - source overwrites destination on conflict
+func TestMerge_SourceOverwritesDestination(t *testing.T) {
+	srcDir := t.TempDir()
+	destDir := t.TempDir()
+
+	// Create same file in both with different content
+	os.WriteFile(filepath.Join(srcDir, "conflict.txt"), []byte("source wins"), 0644)
+	os.WriteFile(filepath.Join(destDir, "conflict.txt"), []byte("dest loses"), 0644)
+
+	// Sync with force
+	err := SyncWithPrompt(srcDir, destDir, "test", true)
+	if err != nil {
+		t.Fatalf("SyncWithPrompt failed: %v", err)
+	}
+
+	// Verify file has source content (should pass even with override behavior)
+	content, err := os.ReadFile(filepath.Join(destDir, "conflict.txt"))
+	if err != nil {
+		t.Fatalf("failed to read conflict file: %v", err)
+	}
+	if string(content) != "source wins" {
+		t.Errorf("expected 'source wins', got '%s'", string(content))
+	}
+}
+
+// Test 15: Merge behavior - recursive subdirectories
+func TestMerge_RecursiveSubdirectories(t *testing.T) {
+	srcDir := t.TempDir()
+	destDir := t.TempDir()
+
+	// Create nested source structure: src/nested/source.txt
+	srcNested := filepath.Join(srcDir, "nested")
+	os.MkdirAll(srcNested, 0755)
+	os.WriteFile(filepath.Join(srcNested, "source.txt"), []byte("source"), 0644)
+
+	// Create different nested dest structure: dest/other/dest.txt
+	destOther := filepath.Join(destDir, "other")
+	os.MkdirAll(destOther, 0755)
+	destOtherFile := filepath.Join(destOther, "dest.txt")
+	os.WriteFile(destOtherFile, []byte("dest"), 0644)
+
+	// Sync with force
+	err := SyncWithPrompt(srcDir, destDir, "test", true)
+	if err != nil {
+		t.Fatalf("SyncWithPrompt failed: %v", err)
+	}
+
+	// Verify source structure was synced
+	sourceSynced := filepath.Join(destDir, "nested", "source.txt")
+	if _, err := os.Stat(sourceSynced); os.IsNotExist(err) {
+		t.Errorf("source nested structure not synced")
+	}
+
+	// Verify destination nested structure is preserved (THIS WILL FAIL with current override behavior)
+	if _, err := os.Stat(destOtherFile); os.IsNotExist(err) {
+		t.Errorf("destination nested structure was deleted, should be preserved (merge behavior expected)")
 	}
 }

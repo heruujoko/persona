@@ -32,9 +32,11 @@ Examples:
   persona-sync -force             # Overwrite without prompting
 
 Behavior:
-  - If destination directories have existing content, you'll be prompted to overwrite or backup
+  - Merge: Source files overwrite destination files (source wins on conflict)
+  - Files only in destination are preserved (not deleted)
+  - If destination has existing content, you'll be prompted to backup first or proceed
   - Backups are created in ./persona-backup-<timestamp>/ in the current directory
-  - Use -force to skip all prompts and overwrite automatically
+  - Use -force to skip all prompts and merge automatically
 `
 
 var version = "dev"
@@ -100,21 +102,31 @@ func run(args []string, stdout io.Writer) error {
 	agentsSrc := filepath.Join(cwd, "agents")
 	skillsSrc := filepath.Join(cwd, "skills")
 
-	// 3. Sync Agents with configuration respect
+	// 3. Sync Agents to {claude_base_path}/agents
 	if _, err := os.Stat(agentsSrc); err == nil {
-		fmt.Printf("Syncing agents from %s to %s...\n", agentsSrc, cfg.ClaudeBasePath)
-		if err := syncer.SyncWithPrompt(agentsSrc, cfg.ClaudeBasePath, "agents", *force); err != nil {
+		agentsDest := filepath.Join(cfg.ClaudeBasePath, "agents")
+		fmt.Printf("Syncing agents from %s to %s...\n", agentsSrc, agentsDest)
+		if err := syncer.SyncWithPrompt(agentsSrc, agentsDest, "agents", *force); err != nil {
 			log.Printf("Error syncing agents: %v", err)
 		}
 	} else {
 		log.Println("No agents/ directory found in current path.")
 	}
 
-	// 4. Sync Skills with configuration respect
+	// 4. Sync Skills to {claude_base_path}/skills and {antigravity_base_path}/skills
 	if _, err := os.Stat(skillsSrc); err == nil {
-		fmt.Printf("Syncing skills from %s to %s...\n", skillsSrc, cfg.AntigravityBasePath)
-		if err := syncer.SyncWithPrompt(skillsSrc, cfg.AntigravityBasePath, "skills", *force); err != nil {
-			log.Printf("Error syncing skills: %v", err)
+		// Sync to claude skills
+		claudeSkillsDest := filepath.Join(cfg.ClaudeBasePath, "skills")
+		fmt.Printf("Syncing skills from %s to %s...\n", skillsSrc, claudeSkillsDest)
+		if err := syncer.SyncWithPrompt(skillsSrc, claudeSkillsDest, "skills", *force); err != nil {
+			log.Printf("Error syncing skills to Claude: %v", err)
+		}
+
+		// Sync to antigravity skills
+		antigravitySkillsDest := filepath.Join(cfg.AntigravityBasePath, "skills")
+		fmt.Printf("Syncing skills from %s to %s...\n", skillsSrc, antigravitySkillsDest)
+		if err := syncer.SyncWithPrompt(skillsSrc, antigravitySkillsDest, "skills", *force); err != nil {
+			log.Printf("Error syncing skills to Antigravity: %v", err)
 		}
 	} else {
 		log.Println("No skills/ directory found in current path.")
