@@ -1,0 +1,4 @@
+{
+    "claude_base_path": "~/.claude/",
+    "antigravity_base_path": "~/.gemini/antigravity"
+}

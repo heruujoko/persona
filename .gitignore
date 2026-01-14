@@ -1,0 +1,16 @@
+# Binaries
+bin/
+dist/
+persona
+
+# OS
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
+
+# Local Config
+skills/
+agents/
+
